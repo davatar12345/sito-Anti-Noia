@@ -899,7 +899,7 @@
     .gem-btn:active { transform: scale(0.92); }
 
     /* =========================================================
-       BATTAGLIA NAVALE ORIGINALE RIPRISTINATA (8x8 & DOCK)
+       BATTAGLIA NAVALE — CENTRATURA, CELLE FISSE & ANIMAZIONI
        ========================================================= */
     .bs-container {
       display: flex;
@@ -907,6 +907,9 @@
       gap: 10px;
       flex: 1;
       justify-content: space-between;
+      max-width: 440px;
+      margin: 0 auto;
+      width: 100%;
     }
 
     .bs-team-banner {
@@ -924,9 +927,12 @@
 
     .bs-ships-dock {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: 6px;
-      overflow-x: auto;
+      margin: 0 auto;
       padding: 4px 0;
+      max-width: 400px;
     }
 
     .dock-ship-item {
@@ -946,35 +952,48 @@
 
     .bs-board-fixed {
       display: grid;
-      grid-template-columns: repeat(8, 1fr);
+      grid-template-columns: repeat(8, 42px);
+      grid-template-rows: repeat(8, 42px);
       gap: 4px;
-      width: 100%;
-      max-width: 360px;
+      justify-content: center;
       margin: 0 auto;
-      aspect-ratio: 1 / 1;
-      background: rgba(15, 23, 42, 0.9);
-      padding: 8px;
-      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.95);
+      padding: 10px;
+      border-radius: 16px;
       border: 2px solid #1e3a8a;
-      box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.7), 0 8px 25px rgba(30, 58, 138, 0.4);
+    }
+
+    @keyframes bsExplosion {
+      0% { transform: scale(0.6); background-color: #fef08a; box-shadow: 0 0 2px #eab308; }
+      50% { transform: scale(1.18); background-color: #f97316; box-shadow: 0 0 20px #ea580c; }
+      100% { transform: scale(1); background-color: #dc2626; box-shadow: 0 0 12px #ef4444; }
+    }
+
+    @keyframes bsSunkPulse {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.08); filter: brightness(1.3); }
     }
 
     .bs-sq {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
       background: #172554;
       border: 1px solid rgba(59, 130, 246, 0.35);
       border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1rem;
+      font-size: 1.15rem;
       cursor: pointer;
       transition: background 0.15s, transform 0.15s;
     }
-    .bs-sq:hover { background: #1d4ed8; transform: scale(1.05); }
+    .bs-sq:hover { background: #1d4ed8; transform: scale(1.04); }
     .bs-sq.ship { background: #0284c7; border-color: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.5); }
-    .bs-sq.hit { background: #dc2626; border-color: #f87171; box-shadow: 0 0 10px rgba(239, 68, 68, 0.7); }
+    .bs-sq.hit { animation: bsExplosion 0.4s ease forwards; border-color: #f87171; }
     .bs-sq.miss { background: #334155; border-color: #475569; }
-    .bs-sq.sunk-ship { background: #7f1d1d; border-color: #fca5a5; }
+    .bs-sq.sunk-ship { background: #7f1d1d; border-color: #fca5a5; animation: bsSunkPulse 1.2s infinite ease-in-out; }
   </style>
 </head>
 <body>
@@ -1352,7 +1371,7 @@
         </div>
       </main>
 
-      <!-- 5.4 GIOCO 4: BATTAGLIA NAVALE A SQUADRE (ORIGINALE RIPRISTINATA) -->
+      <!-- 5.4 GIOCO 4: BATTAGLIA NAVALE (CENTRATA & ANIMATA) -->
       <main class="game-screen" id="gameScreenBattleship">
         <div class="game-top-bar">
           <span id="bsTopPhaseTag">🚢 Battaglia Navale 8x8</span>
@@ -1381,9 +1400,9 @@
           </div>
 
           <!-- Switch Vista Fase Combattimento -->
-          <div class="segmented-group" id="bsCombatTabs" style="display:none; gap:6px; background:var(--bg-app); border-radius:var(--radius-sm); padding:3px; border:2px solid var(--border);">
-            <button class="seg-btn active" id="bsViewEnemyBtn" style="padding:6px 10px; border:none; background:var(--accent); color:#fff; font-size:0.78rem; font-weight:800; border-radius:6px; cursor:pointer;">🎯 Griglia Nemica (Attacco)</button>
-            <button class="seg-btn" id="bsViewOwnBtn" style="padding:6px 10px; border:none; background:transparent; color:var(--text-muted); font-size:0.78rem; font-weight:800; border-radius:6px; cursor:pointer;">🛡️ La Nostra Flotta</button>
+          <div class="segmented-group" id="bsCombatTabs" style="display:none; gap:6px; background:var(--bg-app); border-radius:var(--radius-sm); padding:3px; border:2px solid var(--border); max-width:360px; margin:0 auto; width:100%;">
+            <button class="seg-btn active" id="bsViewEnemyBtn" style="flex:1; padding:6px 10px; border:none; background:var(--accent); color:#fff; font-size:0.78rem; font-weight:800; border-radius:6px; cursor:pointer;">🎯 Griglia Nemica</button>
+            <button class="seg-btn" id="bsViewOwnBtn" style="flex:1; padding:6px 10px; border:none; background:transparent; color:var(--text-muted); font-size:0.78rem; font-weight:800; border-radius:6px; cursor:pointer;">🛡️ La Nostra Flotta</button>
           </div>
 
           <div class="bs-board-fixed" id="bsBoard8x8"></div>
@@ -1393,49 +1412,49 @@
           </div>
         </div>
       </main>
-<!-- 5.5 GIOCO 5: TEXAS HOLD'EM POKER -->
+      <!-- 5.5 GIOCO 5: TEXAS HOLD'EM POKER (TAVOLO VERDE & CARTE INGRANDITE) -->
       <main class="game-screen" id="gameScreenPoker">
         <div class="game-top-bar">
           <span id="pokerStageTag">🃏 Hold'em • PRE-FLOP</span>
           <span class="timer-badge" id="pokerTimer">00:30</span>
         </div>
 
-        <div class="poker-table-felt" style="flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:8px 4px;">
-          <div class="poker-dealer-zone" style="display:flex; justify-content:space-between; align-items:center; background:rgba(11,15,25,0.7); padding:6px 10px; border-radius:8px;">
-            <span style="font-size:0.75rem; font-weight:800; color:#93c5fd;">🎩 DEALER • Tavolo Live</span>
-            <span class="poker-pot-pill" id="pokerPotDisplay" style="font-size:0.8rem; color:#fde047; font-weight:900;">PIATTO: 0</span>
+        <div class="poker-table-felt" style="flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:12px 8px; background: radial-gradient(circle at center, #065f46 0%, #022c22 100%); border:4px solid #064e3b; border-radius:24px; box-shadow: inset 0 0 40px rgba(0,0,0,0.8), 0 10px 30px rgba(0,0,0,0.6); margin: 6px 0;">
+          <div class="poker-dealer-zone" style="display:flex; justify-content:space-between; align-items:center; background:rgba(6,78,59,0.85); padding:8px 12px; border-radius:10px; border:1px solid #10b981;">
+            <span style="font-size:0.8rem; font-weight:900; color:#a7f3d0;">🎩 DEALER • Tavolo Live</span>
+            <span class="poker-pot-pill" id="pokerPotDisplay" style="font-size:0.9rem; color:#fde047; font-weight:900;">PIATTO: 0</span>
           </div>
 
-          <div class="poker-seats-grid" id="pokerSeatsGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px;"></div>
+          <div class="poker-seats-grid" id="pokerSeatsGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
 
-          <div class="poker-winning-box" id="pokerWinningBox" style="display:none; flex-direction:column; align-items:center; background:rgba(16,185,129,0.2); border:1px solid #10b981; border-radius:10px; padding:6px;">
-            <div style="font-size:0.75rem; font-weight:900; color:#34d399; text-transform:uppercase;" id="pokerWinningTitle">Combinazione Vincente</div>
-            <div style="display:flex; justify-content:center; gap:6px; margin-top:4px;" id="pokerWinningCardsRow"></div>
+          <div class="poker-winning-box" id="pokerWinningBox" style="display:none; flex-direction:column; align-items:center; background:rgba(16,185,129,0.25); border:1px solid #10b981; border-radius:10px; padding:8px;">
+            <div style="font-size:0.8rem; font-weight:900; color:#34d399; text-transform:uppercase;" id="pokerWinningTitle">Combinazione Vincente</div>
+            <div style="display:flex; justify-content:center; gap:8px; margin-top:6px;" id="pokerWinningCardsRow"></div>
           </div>
 
           <div style="text-align:center;">
-            <div style="font-size:0.72rem; color:#a7f3d0; font-weight:800; letter-spacing:0.8px; margin-bottom:4px;">CARTE COMUNI (BOARD)</div>
-            <div class="poker-community-area" id="pokerCommunityBoard" style="display:flex; justify-content:center; gap:6px;"></div>
+            <div style="font-size:0.8rem; color:#a7f3d0; font-weight:900; letter-spacing:1px; margin-bottom:6px;">CARTE COMUNI (BOARD)</div>
+            <div class="poker-community-area" id="pokerCommunityBoard" style="display:flex; justify-content:center; gap:8px;"></div>
           </div>
 
-          <div class="poker-my-hand-box" style="background:var(--surface); border:2px solid var(--border); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px;">
+          <div class="poker-my-hand-box" style="background:rgba(2,44,34,0.95); border:2px solid #059669; border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 8px 25px rgba(0,0,0,0.6);">
             <div style="display:flex; align-items:center; justify-content:space-between;">
-              <div style="display:flex; align-items:center; gap:8px;" id="pokerMyHoleCards"></div>
+              <div style="display:flex; align-items:center; gap:10px;" id="pokerMyHoleCards"></div>
               <div style="text-align:right;">
-                <div style="font-size:0.85rem; color:#fde047; font-weight:900;" id="pokerMyChipsText">Fiches: 1000</div>
-                <div style="font-size:0.8rem; color:#6ee7b7; font-weight:800;" id="pokerMyHandEval">Mano: -</div>
+                <div style="font-size:0.92rem; color:#fde047; font-weight:900;" id="pokerMyChipsText">Fiches: 1000</div>
+                <div style="font-size:0.85rem; color:#6ee7b7; font-weight:900;" id="pokerMyHandEval">Mano: -</div>
               </div>
             </div>
 
-            <div style="font-size:0.82rem; color:#fff; font-weight:900; text-align:center;" id="pokerTurnInfoText">
+            <div style="font-size:0.88rem; color:#fff; font-weight:900; text-align:center;" id="pokerTurnInfoText">
               In attesa del turno...
             </div>
 
-            <div class="poker-actions-grid" id="pokerActionsBar" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
-              <button class="pk-act-btn pk-fold" id="pkFoldBtn" style="background:#dc2626; color:#fff; border:none; border-radius:8px; padding:8px 4px; font-weight:900; font-size:0.78rem; cursor:pointer;">❌ Fold</button>
-              <button class="pk-act-btn pk-call" id="pkCallBtn" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:8px 4px; font-weight:900; font-size:0.78rem; cursor:pointer;">✅ Check</button>
-              <button class="pk-act-btn pk-raise" id="pkRaise50Btn" style="background:#d97706; color:#fff; border:none; border-radius:8px; padding:8px 4px; font-weight:900; font-size:0.78rem; cursor:pointer;">⬆️ +50</button>
-              <button class="pk-act-btn pk-allin" id="pkAllInBtn" style="background:#7c3aed; color:#fff; border:none; border-radius:8px; padding:8px 4px; font-weight:900; font-size:0.78rem; cursor:pointer;">🔥 All-In</button>
+            <div class="poker-actions-grid" id="pokerActionsBar" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
+              <button class="pk-act-btn pk-fold" id="pkFoldBtn" style="background:#dc2626; color:#fff; border:none; border-radius:10px; padding:10px 4px; font-weight:900; font-size:0.82rem; cursor:pointer; box-shadow:0 4px 12px rgba(220,38,38,0.4);">❌ Fold</button>
+              <button class="pk-act-btn pk-call" id="pkCallBtn" style="background:#0284c7; color:#fff; border:none; border-radius:10px; padding:10px 4px; font-weight:900; font-size:0.82rem; cursor:pointer; box-shadow:0 4px 12px rgba(2,132,199,0.4);">✅ Check</button>
+              <button class="pk-act-btn pk-raise" id="pkRaise50Btn" style="background:#d97706; color:#fff; border:none; border-radius:10px; padding:10px 4px; font-weight:900; font-size:0.82rem; cursor:pointer; box-shadow:0 4px 12px rgba(217,119,6,0.4);">⬆️ +50</button>
+              <button class="pk-act-btn pk-allin" id="pkAllInBtn" style="background:#7c3aed; color:#fff; border:none; border-radius:10px; padding:10px 4px; font-weight:900; font-size:0.82rem; cursor:pointer; box-shadow:0 4px 12px rgba(124,58,237,0.4);">🔥 All-In</button>
             </div>
           </div>
         </div>
@@ -3475,14 +3494,14 @@
       }
     }
 
-    /* POKER */
+    /* POKER (CARTE E BOARD INGRANDITE) */
     let lastShownPokerTurnPlayer = null;
     let pokerShowdownTimerStarted = false;
 
     function renderMiniCardGraphic(card) {
-      if (!card) return `<div class="mini-card-graphic back" style="width:26px; height:36px; background:linear-gradient(135deg, #1d4ed8, #1e3a8a); border-radius:6px; box-shadow:0 2px 6px rgba(0,0,0,0.5);"></div>`;
+      if (!card) return `<div class="mini-card-graphic back" style="width:36px; height:50px; background:linear-gradient(135deg, #022c22, #064e3b); border:1px solid #10b981; border-radius:8px; box-shadow:0 3px 8px rgba(0,0,0,0.6);"></div>`;
       const isRed = card.suit === "♥" || card.suit === "♦";
-      return `<div class="mini-card-graphic ${isRed ? "red" : ""}" style="width:26px; height:36px; background:#fff; color:${isRed ? '#dc2626':'#0f172a'}; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.68rem; font-weight:900; box-shadow:0 2px 6px rgba(0,0,0,0.5);"><span style="font-size:0.65rem;">${card.rank}</span><span style="font-size:0.75rem; margin-top:-2px;">${card.suit}</span></div>`;
+      return `<div class="mini-card-graphic ${isRed ? "red" : ""}" style="width:36px; height:50px; background:#fff; color:${isRed ? '#dc2626':'#0f172a'}; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.85rem; font-weight:900; box-shadow:0 3px 10px rgba(0,0,0,0.6);"><span style="font-size:0.8rem;">${card.rank}</span><span style="font-size:0.95rem; margin-top:-2px;">${card.suit}</span></div>`;
     }
 
     function syncPokerFromGameData(gd) {
@@ -3506,7 +3525,7 @@
         winningCardsRow.innerHTML = "";
         gd.winningInfo.cards.forEach(c => {
           const isRed = c.suit === "♥" || c.suit === "♦";
-          winningCardsRow.innerHTML += `<div class="mini-card ${isRed ? "red" : ""}" style="width:36px; height:50px; font-size:0.8rem; background:#fff; color:${isRed?'#dc2626':'#0f172a'}; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900;"><div style="font-size:0.68rem;">${c.rank}</div><div style="font-size:0.8rem;">${c.suit}</div></div>`;
+          winningCardsRow.innerHTML += `<div class="mini-card ${isRed ? "red" : ""}" style="width:42px; height:58px; font-size:0.9rem; background:#fff; color:${isRed?'#dc2626':'#0f172a'}; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900;"><div style="font-size:0.75rem;">${c.rank}</div><div style="font-size:0.9rem;">${c.suit}</div></div>`;
         });
       } else {
         winningBox.style.display = "none";
@@ -3518,19 +3537,19 @@
         const isTurn = (idx === gd.turnIndex && gd.stage !== "showdown");
         const box = document.createElement("div");
         box.className = "poker-seat-box" + (isTurn ? " active-turn" : "") + (seat.folded ? " folded" : "");
-        box.style.cssText = `background:rgba(23,32,51,0.9); border:2px solid ${isTurn ? '#fde047' : 'rgba(255,255,255,0.15)'}; border-radius:10px; padding:6px 8px; display:flex; flex-direction:column; gap:3px; ${isTurn ? 'box-shadow:0 0 12px rgba(253,224,71,0.4);' : ''} ${seat.folded ? 'opacity:0.45;' : ''}`;
+        box.style.cssText = `background:rgba(2,44,34,0.85); border:2px solid ${isTurn ? '#fde047' : 'rgba(16,185,129,0.3)'}; border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:4px; ${isTurn ? 'box-shadow:0 0 16px rgba(253,224,71,0.5);' : ''} ${seat.folded ? 'opacity:0.45;' : ''}`;
 
         const showCards = (gd.stage === "showdown" && !seat.folded) || seat.player_id === appState.playerId;
         const c1Html = showCards && seat.cards[0] ? renderMiniCardGraphic(seat.cards[0]) : renderMiniCardGraphic(null);
         const c2Html = showCards && seat.cards[1] ? renderMiniCardGraphic(seat.cards[1]) : renderMiniCardGraphic(null);
 
         box.innerHTML = `
-          <div style="display:flex; justify-content:space-between; font-size:0.75rem; font-weight:900;">
+          <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:900;">
             <span>${seat.avatar || "🦊"} ${escapeHtml(seat.nickname)}</span>
             <span style="color:#fde047;">🪙 ${seat.chips}</span>
           </div>
-          <div style="display:flex; gap:4px; margin-top:1px;" class="seat-cards-row">${c1Html}${c2Html}</div>
-          <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:#a7f3d0; font-weight:800;">
+          <div style="display:flex; gap:6px; margin-top:2px;" class="seat-cards-row">${c1Html}${c2Html}</div>
+          <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:#a7f3d0; font-weight:900;">
             <span>Punt: ${seat.bet}</span>
             <span>${seat.folded ? "FOLD" : "In gioco"}</span>
           </div>
@@ -3546,11 +3565,11 @@
         if (c) {
           const isRed = c.suit === "♥" || c.suit === "♦";
           cardEl.className = "mini-card" + (isRed ? " red" : "");
-          cardEl.style.cssText = `width:46px; height:64px; background:#fff; color:${isRed?'#dc2626':'#0f172a'}; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:0.95rem; box-shadow:0 3px 10px rgba(0,0,0,0.5);`;
-          cardEl.innerHTML = `<div style="font-size:0.85rem;">${c.rank}</div><div style="font-size:1rem;">${c.suit}</div>`;
+          cardEl.style.cssText = `width:54px; height:74px; background:#fff; color:${isRed?'#dc2626':'#0f172a'}; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:1.1rem; box-shadow:0 4px 14px rgba(0,0,0,0.6);`;
+          cardEl.innerHTML = `<div style="font-size:0.95rem;">${c.rank}</div><div style="font-size:1.2rem;">${c.suit}</div>`;
         } else {
           cardEl.className = "mini-card placeholder";
-          cardEl.style.cssText = `width:46px; height:64px; background:rgba(255,255,255,0.08); border:2px dashed rgba(255,255,255,0.3); border-radius:6px;`;
+          cardEl.style.cssText = `width:54px; height:74px; background:rgba(6,78,59,0.5); border:2px dashed rgba(16,185,129,0.5); border-radius:8px;`;
         }
         boardDiv.appendChild(cardEl);
       }
@@ -3564,8 +3583,8 @@
           const isRed = c.suit === "♥" || c.suit === "♦";
           const el = document.createElement("div");
           el.className = "mini-card" + (isRed ? " red" : "");
-          el.style.cssText = `width:40px; height:56px; background:#fff; color:${isRed?'#dc2626':'#0f172a'}; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:0.9rem; box-shadow:0 3px 10px rgba(0,0,0,0.5);`;
-          el.innerHTML = `<div style="font-size:0.75rem;">${c.rank}</div><div style="font-size:0.95rem;">${c.suit}</div>`;
+          el.style.cssText = `width:52px; height:72px; background:#fff; color:${isRed?'#dc2626':'#0f172a'}; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:1.05rem; box-shadow:0 4px 14px rgba(0,0,0,0.6);`;
+          el.innerHTML = `<div style="font-size:0.9rem;">${c.rank}</div><div style="font-size:1.15rem;">${c.suit}</div>`;
           holeDiv.appendChild(el);
         });
         document.getElementById("pokerMyChipsText").textContent = `Fiches: ${mySeat.chips} (Puntato: ${mySeat.bet})`;
@@ -4180,6 +4199,5 @@
     refreshSettingsUI();
     verifySupabaseConnection();
   </script>
-  <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
