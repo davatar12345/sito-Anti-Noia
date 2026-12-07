@@ -4436,13 +4436,14 @@
       profilesMap: {},
       realtimeChannel: null,
       realtimeChannelCode: "",
+      realtimeSubSeq: 0,
       realtimeJoinReqDbChannel: null,
       chatMessages: [],
       seenMessageIds: new Set(),
-      renderedChatKeys: new Set(),
+      seenChatSignatures: new Set(),
       seenToastKeys: new Set(),
-      unlinkedChatFingerprints: [],
-      recentDbChatFingerprints: [],
+      recentToastRecords: [],
+      lastChatSendMeta: { sig: "", ts: 0 },
       activeLocalSessionKey: "",
       pendingHostJoinRequests: [],
       seenJoinRequestIds: new Set(),
@@ -4502,40 +4503,41 @@
       return res;
     }
 
-    function cleanupLobbyRealtimeChannel() {
+    async function cleanupLobbyRealtimeChannel() {
       if (!supabaseClient) return;
+      const toRemove = [];
       if (lobbyState.realtimeChannel) {
-        const prev = lobbyState.realtimeChannel;
+        toRemove.push(lobbyState.realtimeChannel);
         lobbyState.realtimeChannel = null;
         lobbyState.realtimeChannelCode = "";
-        try { prev.unsubscribe(); } catch (e) {}
-        try { supabaseClient.removeChannel(prev); } catch (e) {}
       }
       if (lobbyState.realtimeJoinReqDbChannel) {
-        const prevReqCh = lobbyState.realtimeJoinReqDbChannel;
+        toRemove.push(lobbyState.realtimeJoinReqDbChannel);
         lobbyState.realtimeJoinReqDbChannel = null;
-        try { prevReqCh.unsubscribe(); } catch (e) {}
-        try { supabaseClient.removeChannel(prevReqCh); } catch (e) {}
       }
       try {
         const allChannels = typeof supabaseClient.getChannels === "function" ? supabaseClient.getChannels() : [];
         allChannels.forEach(ch => {
           const topic = String(ch?.topic || "");
           if (topic.includes("room-neon-") || topic.includes("lobby-joinreq-db-")) {
-            try { ch.unsubscribe(); } catch (e) {}
-            try { supabaseClient.removeChannel(ch); } catch (e) {}
+            if (!toRemove.includes(ch)) toRemove.push(ch);
           }
         });
       } catch (e) {}
+
+      for (const ch of toRemove) {
+        try { await ch.unsubscribe(); } catch (e) {}
+        try { await supabaseClient.removeChannel(ch); } catch (e) {}
+      }
     }
 
     function resetLobbyChatState() {
       lobbyState.chatMessages = [];
       lobbyState.seenMessageIds.clear();
-      lobbyState.renderedChatKeys.clear();
+      lobbyState.seenChatSignatures.clear();
       lobbyState.seenToastKeys.clear();
-      lobbyState.unlinkedChatFingerprints = [];
-      lobbyState.recentDbChatFingerprints = [];
+      lobbyState.recentToastRecords = [];
+      lobbyState.lastChatSendMeta = { sig: "", ts: 0 };
       const sideBody = document.getElementById("sideChatBody");
       if (sideBody) sideBody.innerHTML = "";
       const toastBox = document.getElementById("leftChatToastContainer");
@@ -4552,7 +4554,8 @@
           await broadcastAndSaveLobbyMessage(codeToNotify, "Sistema", `${leavingNickname} è uscito dalla lobby.`, null, "system");
         } catch (e) {}
       }
-      cleanupLobbyRealtimeChannel();
+      lobbyState.realtimeSubSeq++;
+      await cleanupLobbyRealtimeChannel();
       resetLobbyChatState();
 
       clearInterval(lobbyState.sharedTimerInterval);
@@ -4627,86 +4630,125 @@
       checkFirstVoteAfterZero();
     }
 
-    function buildChatFingerprint(senderId, senderName, content, teamTag) {
-      const who = String(senderId || senderName || "Giocatore").trim().toLowerCase();
-      const tm = String(teamTag || "");
-      const txt = String(content || "").trim();
-      return `${who}|${tm}|${txt}`;
+    function normalizeChatMessage(raw) {
+      if (!raw) return null;
+      const content = String(raw.message || raw.content || "").trim();
+      if (!content) return null;
+      const id = (raw.id !== undefined && raw.id !== null && raw.id !== "") ? String(raw.id) : "";
+      const clientMsgId = raw.clientMsgId ? String(raw.clientMsgId) : "";
+      const senderId = String(raw.sender_id || raw.senderId || "").trim();
+      const senderName = String(raw.sender_name || raw.senderName || raw.sender || "Giocatore").trim();
+      const teamTag = raw.team || raw.teamTag || null;
+      let timestampMs = raw.created_at ? new Date(raw.created_at).getTime() : Number(raw.timestampMs);
+      if (!Number.isFinite(timestampMs) || timestampMs <= 0) timestampMs = Date.now();
+      const bucket3s = Math.floor(timestampMs / 3000);
+      const isSticker = Boolean(raw.isSticker || parseChatSticker(content));
+      const uniqueKey = id
+        ? `db_${id}`
+        : (clientMsgId
+          ? `cl_${clientMsgId}`
+          : `sig_${(senderId || senderName).toLowerCase()}_${bucket3s}_${content}`);
+      return {
+        uniqueKey,
+        id,
+        clientMsgId,
+        senderId,
+        senderName,
+        content,
+        teamTag,
+        timestampMs,
+        bucket3s,
+        isSticker
+      };
     }
 
-    function pruneChatFingerprints(list, maxAgeMs = 15000) {
-      const cutoff = Date.now() - maxAgeMs;
-      while (list.length > 0 && list[0].ts < cutoff) list.shift();
+    function isSameChatSender(a, b) {
+      if (a.senderId && b.senderId) return a.senderId === b.senderId;
+      return a.senderName.toLowerCase() === b.senderName.toLowerCase();
     }
 
-    function processIncomingChatRow(msg, opts = {}) {
-      if (!msg) return;
-      const source = opts.source || (msg.id ? "db" : (msg.clientMsgId ? "broadcast" : "local"));
-      const isRealtime = Boolean(opts.isRealtime);
-      const skipToast = Boolean(opts.skipToast);
+    function isDuplicateChatItem(norm, existingList, seenIdsSet, seenSigsSet) {
+      if (!norm) return true;
+      if (norm.id && seenIdsSet.has(`db_${norm.id}`)) return true;
+      if (norm.clientMsgId && seenIdsSet.has(`cl_${norm.clientMsgId}`)) return true;
+      if (seenIdsSet.has(norm.uniqueKey)) return true;
 
-      const senderName = msg.sender_name || msg.sender || "Giocatore";
-      const senderId = msg.sender_id || "";
-      const content = String(msg.message || msg.content || "").trim();
-      const teamTag = msg.team || null;
-      if (!content) return;
+      const senderIdentity = (norm.senderId || norm.senderName).toLowerCase();
+      const nameIdentity = norm.senderName.toLowerCase();
+      const teamPart = String(norm.teamTag || "");
+      const sigPrimary = `${senderIdentity}|${teamPart}|${norm.content}|${norm.bucket3s}`;
+      const sigByName = `${nameIdentity}|${teamPart}|${norm.content}|${norm.bucket3s}`;
+      if (seenSigsSet && (seenSigsSet.has(sigPrimary) || seenSigsSet.has(sigByName))) return true;
+
+      return existingList.some(item => {
+        if (norm.id && item.id && item.id === norm.id) return true;
+        if (norm.clientMsgId && item.clientMsgId && item.clientMsgId === norm.clientMsgId) return true;
+        if (item.content !== norm.content) return false;
+        if (String(item.teamTag || "") !== teamPart) return false;
+        if (!isSameChatSender(item, norm)) return false;
+        return Math.abs(item.timestampMs - norm.timestampMs) <= 3000;
+      });
+    }
+
+    function registerChatDedupKeys(norm, seenIdsSet, seenSigsSet) {
+      if (norm.id) seenIdsSet.add(`db_${norm.id}`);
+      if (norm.clientMsgId) seenIdsSet.add(`cl_${norm.clientMsgId}`);
+      seenIdsSet.add(norm.uniqueKey);
+      if (seenSigsSet) {
+        const senderIdentity = (norm.senderId || norm.senderName).toLowerCase();
+        const nameIdentity = norm.senderName.toLowerCase();
+        const teamPart = String(norm.teamTag || "");
+        seenSigsSet.add(`${senderIdentity}|${teamPart}|${norm.content}|${norm.bucket3s}`);
+        seenSigsSet.add(`${nameIdentity}|${teamPart}|${norm.content}|${norm.bucket3s}`);
+      }
+    }
+
+    function appendChatMessage(msg, opts = {}) {
+      const norm = normalizeChatMessage(msg);
+      if (!norm) return false;
 
       if (lobbyState.status === "playing" && lobbyState.currentGame === "battleship") {
         const myTeam = getMyBattleshipTeam();
-        if (teamTag && myTeam && teamTag !== myTeam) return;
+        if (norm.teamTag && myTeam && norm.teamTag !== myTeam) return false;
       }
 
-      const dbIdKey = msg.id ? `db_${msg.id}` : "";
-      const clientIdKey = msg.clientMsgId ? `cl_${msg.clientMsgId}` : "";
-      const tsBucketKey = msg.created_at ? `ts_${senderId || senderName}_${msg.created_at}_${content}` : "";
-
-      if (dbIdKey && lobbyState.seenMessageIds.has(dbIdKey)) return;
-      if (clientIdKey && lobbyState.seenMessageIds.has(clientIdKey)) return;
-      if (tsBucketKey && lobbyState.seenMessageIds.has(tsBucketKey)) return;
-
-      const fp = buildChatFingerprint(senderId, senderName, content, teamTag);
-      pruneChatFingerprints(lobbyState.unlinkedChatFingerprints);
-      pruneChatFingerprints(lobbyState.recentDbChatFingerprints);
-
-      if (source === "db") {
-        const matchIdx = lobbyState.unlinkedChatFingerprints.findIndex(item => item.fp === fp);
-        if (matchIdx !== -1) {
-          lobbyState.unlinkedChatFingerprints.splice(matchIdx, 1);
-          if (dbIdKey) lobbyState.seenMessageIds.add(dbIdKey);
-          if (tsBucketKey) lobbyState.seenMessageIds.add(tsBucketKey);
-          return;
-        }
-        if (dbIdKey) lobbyState.seenMessageIds.add(dbIdKey);
-        if (tsBucketKey) lobbyState.seenMessageIds.add(tsBucketKey);
-        if (isRealtime) lobbyState.recentDbChatFingerprints.push({ fp, ts: Date.now() });
-      } else if (source === "broadcast") {
-        const dbMatchIdx = lobbyState.recentDbChatFingerprints.findIndex(item => item.fp === fp);
-        if (dbMatchIdx !== -1) {
-          lobbyState.recentDbChatFingerprints.splice(dbMatchIdx, 1);
-          if (clientIdKey) lobbyState.seenMessageIds.add(clientIdKey);
-          return;
-        }
-        if (clientIdKey) lobbyState.seenMessageIds.add(clientIdKey);
-        lobbyState.unlinkedChatFingerprints.push({ fp, ts: Date.now() });
-      } else {
-        if (clientIdKey) lobbyState.seenMessageIds.add(clientIdKey);
-        lobbyState.unlinkedChatFingerprints.push({ fp, ts: Date.now() });
+      if (isDuplicateChatItem(norm, lobbyState.chatMessages, lobbyState.seenMessageIds, lobbyState.seenChatSignatures)) {
+        if (norm.id) lobbyState.seenMessageIds.add(`db_${norm.id}`);
+        if (norm.clientMsgId) lobbyState.seenMessageIds.add(`cl_${norm.clientMsgId}`);
+        return false;
       }
 
-      const uniqueRenderKey = dbIdKey || clientIdKey || tsBucketKey || `loc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      if (lobbyState.renderedChatKeys.has(uniqueRenderKey)) return;
-
-      if ((senderName === "Sistema" || senderId === "system") && !skipToast) {
-        showLobbyCenterPopup(content);
+      registerChatDedupKeys(norm, lobbyState.seenMessageIds, lobbyState.seenChatSignatures);
+      lobbyState.chatMessages.push(norm);
+      if (lobbyState.chatMessages.length > 50) {
+        lobbyState.chatMessages.shift();
       }
 
-      const isSticker = Boolean(parseChatSticker(content));
-      appendSideChatMessage(senderName, content, isSticker, teamTag, senderId, uniqueRenderKey, skipToast);
+      if ((norm.senderName === "Sistema" || norm.senderId === "system") && !opts.skipToast) {
+        showLobbyCenterPopup(norm.content);
+      }
+
+      renderChatMessages();
+
+      const isFromOtherPlayer = norm.senderId
+        ? (norm.senderId !== appState.playerId)
+        : (norm.senderName.toLowerCase() !== String(appState.profile.nickname || "").trim().toLowerCase());
+      if (!opts.skipToast && isFromOtherPlayer && norm.senderName !== "Sistema" && norm.senderId !== "system") {
+        showChatPopup(norm);
+      }
+      return true;
     }
 
-    function subscribeToLobbyRealtime(code) {
+    function processIncomingChatRow(msg, opts = {}) {
+      return appendChatMessage(msg, opts);
+    }
+
+    async function subscribeToLobbyRealtime(code) {
       if (!supabaseClient || !code) return;
-      cleanupLobbyRealtimeChannel();
+      const mySeq = ++lobbyState.realtimeSubSeq;
+      await cleanupLobbyRealtimeChannel();
+      if (lobbyState.realtimeSubSeq !== mySeq || lobbyState.code !== code) return;
+
       lobbyState.realtimeChannelCode = code;
 
       const channel = supabaseClient
@@ -4715,7 +4757,7 @@
           "postgres_changes",
           { event: "*", schema: "public", table: "lobby_players", filter: `lobby_code=eq.${code}` },
           () => {
-            if (lobbyState.code !== code) return;
+            if (lobbyState.code !== code || lobbyState.realtimeSubSeq !== mySeq) return;
             fetchLobbyPlayers(code);
           }
         )
@@ -4723,7 +4765,7 @@
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "lobbies", filter: `code=eq.${code}` },
           (payload) => {
-            if (lobbyState.code !== code) return;
+            if (lobbyState.code !== code || lobbyState.realtimeSubSeq !== mySeq) return;
             const updated = payload.new;
             if (!updated) return;
 
@@ -4788,27 +4830,28 @@
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "lobby_messages", filter: `lobby_code=eq.${code}` },
           (payload) => {
-            if (lobbyState.code !== code) return;
-            processIncomingChatRow(payload.new, { source: "db", isRealtime: true });
+            if (lobbyState.code !== code || lobbyState.realtimeSubSeq !== mySeq) return;
+            appendChatMessage(payload.new, { source: "db", isRealtime: true });
           }
         )
         .on(
           "broadcast",
           { event: "chat_msg" },
           ({ payload }) => {
-            if (lobbyState.code !== code) return;
-            processIncomingChatRow(payload, { source: "broadcast", isRealtime: true });
+            if (lobbyState.code !== code || lobbyState.realtimeSubSeq !== mySeq) return;
+            appendChatMessage(payload, { source: "broadcast", isRealtime: true });
           }
         )
         .on(
           "broadcast",
           { event: "lobby_join_request" },
           ({ payload }) => {
-            if (lobbyState.code !== code) return;
+            if (lobbyState.code !== code || lobbyState.realtimeSubSeq !== mySeq) return;
             if (typeof handleIncomingHostJoinRequest === "function") handleIncomingHostJoinRequest(payload);
           }
         )
         .subscribe((status, err) => {
+          if (lobbyState.realtimeSubSeq !== mySeq) return;
           if (status === "SUBSCRIBED") clearSupabaseError();
           else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
             showSupabaseError("Connessione Realtime interrotta (" + status + ").", err);
@@ -4825,7 +4868,7 @@
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "lobby_join_requests", filter: `lobby_code=eq.${code}` },
             (payload) => {
-              if (lobbyState.code !== code) return;
+              if (lobbyState.code !== code || lobbyState.realtimeSubSeq !== mySeq) return;
               if (typeof handleIncomingHostJoinRequest === "function") handleIncomingHostJoinRequest(payload.new);
             }
           )
@@ -5041,7 +5084,7 @@
       updateLobbyUIControls();
       await syncUserProfileToSupabase(true);
       await fetchLobbyPlayers(code);
-      subscribeToLobbyRealtime(code);
+      await subscribeToLobbyRealtime(code);
       await loadLobbyChatHistory(code);
     }
 
@@ -9015,70 +9058,94 @@
       sideChatPanel.style.display = "none";
     });
 
-    function appendSideChatMessage(sender, content, isSticker = false, teamTag = null, senderId = "", uniqueRenderKey = "", skipToast = false) {
-      const renderKey = uniqueRenderKey || `fallback_${senderId || sender}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      if (lobbyState.renderedChatKeys.has(renderKey)) return;
-      if (sideChatBody.querySelector(`[data-chat-key="${CSS.escape(renderKey)}"]`)) return;
+    function renderChatMessages() {
+      if (!sideChatBody) return;
+      const renderSeenIds = new Set();
+      const renderSeenSigs = new Set();
+      const deduplicated = [];
 
-      lobbyState.renderedChatKeys.add(renderKey);
-      lobbyState.chatMessages.push({
-        key: renderKey,
-        sender,
-        senderId,
-        content,
-        isSticker,
-        teamTag
+      for (const rawItem of lobbyState.chatMessages) {
+        const norm = normalizeChatMessage(rawItem);
+        if (!norm) continue;
+        if (isDuplicateChatItem(norm, deduplicated, renderSeenIds, renderSeenSigs)) continue;
+        registerChatDedupKeys(norm, renderSeenIds, renderSeenSigs);
+        deduplicated.push(norm);
+      }
+
+      if (deduplicated.length !== lobbyState.chatMessages.length) {
+        lobbyState.chatMessages = deduplicated;
+      }
+
+      const visibleSlice = deduplicated.slice(-35);
+      sideChatBody.innerHTML = "";
+      visibleSlice.forEach(item => {
+        const bubble = document.createElement("div");
+        const stickerObj = parseChatSticker(item.content);
+        const renderAsSticker = item.isSticker || Boolean(stickerObj);
+
+        let teamClass = "";
+        let prefixHtml = "";
+        if (item.teamTag === "blue") {
+          teamClass = " team-blue";
+          prefixHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:4px;">${SVG_ICONS.teamBlue}<span>BLU</span></span>`;
+        } else if (item.teamTag === "red") {
+          teamClass = " team-red";
+          prefixHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:4px;">${SVG_ICONS.teamRed}<span>ROSSA</span></span>`;
+        }
+
+        bubble.className = "side-chat-msg" + (renderAsSticker ? " big-emoji" : "") + teamClass;
+        bubble.dataset.chatKey = item.uniqueKey;
+        bubble.style.cssText = `background:var(--surface-elevated); padding:8px 12px; border-radius:10px; line-height:1.4; word-break:break-word; border-left:4px solid var(--accent); font-weight:800; ${item.teamTag === 'blue' ? 'border-left-color:#3b82f6;' : ''} ${item.teamTag === 'red' ? 'border-left-color:#ef4444;' : ''} ${renderAsSticker ? 'text-align:center; background:rgba(15,23,42,0.55); border-left-width:2px;' : ''}`;
+
+        const bodyHtml = stickerObj
+          ? `<div style="display:inline-flex;align-items:center;justify-content:center;transform:scale(1.25);margin:4px 0;">${stickerObj.svg}</div>`
+          : escapeHtml(item.content);
+
+        bubble.innerHTML = `<span class="side-msg-sender" style="font-weight:900; color:#818cf8; font-size:0.75rem; display:flex; align-items:center; margin-bottom:2px;">${prefixHtml}${escapeHtml(item.senderName)}</span>${bodyHtml}`;
+        sideChatBody.appendChild(bubble);
       });
-      if (lobbyState.chatMessages.length > 50) {
-        lobbyState.chatMessages.shift();
-      }
-
-      const bubble = document.createElement("div");
-      const stickerObj = parseChatSticker(content);
-      const renderAsSticker = isSticker || Boolean(stickerObj);
-
-      let teamClass = "";
-      let prefixHtml = "";
-      if (teamTag === "blue") {
-        teamClass = " team-blue";
-        prefixHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:4px;">${SVG_ICONS.teamBlue}<span>BLU</span></span>`;
-      } else if (teamTag === "red") {
-        teamClass = " team-red";
-        prefixHtml = `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:4px;">${SVG_ICONS.teamRed}<span>ROSSA</span></span>`;
-      }
-
-      bubble.className = "side-chat-msg" + (renderAsSticker ? " big-emoji" : "") + teamClass;
-      bubble.dataset.chatKey = renderKey;
-      bubble.style.cssText = `background:var(--surface-elevated); padding:8px 12px; border-radius:10px; line-height:1.4; word-break:break-word; border-left:4px solid var(--accent); font-weight:800; ${teamTag === 'blue' ? 'border-left-color:#3b82f6;' : ''} ${teamTag === 'red' ? 'border-left-color:#ef4444;' : ''} ${renderAsSticker ? 'text-align:center; background:rgba(15,23,42,0.55); border-left-width:2px;' : ''}`;
-
-      const bodyHtml = stickerObj
-        ? `<div style="display:inline-flex;align-items:center;justify-content:center;transform:scale(1.25);margin:4px 0;">${stickerObj.svg}</div>`
-        : escapeHtml(content);
-
-      bubble.innerHTML = `<span class="side-msg-sender" style="font-weight:900; color:#818cf8; font-size:0.75rem; display:flex; align-items:center; margin-bottom:2px;">${prefixHtml}${escapeHtml(sender)}</span>${bodyHtml}`;
-      sideChatBody.appendChild(bubble);
       sideChatBody.scrollTop = sideChatBody.scrollHeight;
-      while (sideChatBody.children.length > 35) sideChatBody.removeChild(sideChatBody.firstChild);
-
-      const isFromOtherPlayer = senderId ? (senderId !== appState.playerId) : (sender !== appState.profile.nickname);
-      if (!skipToast && isFromOtherPlayer && sender !== "Sistema" && senderId !== "system") {
-        showLeftChatToast(sender, content, renderKey);
-      }
     }
 
-    function showLeftChatToast(sender, content, toastKey = "") {
-      if (!appState.settings.chatPopups) return;
-      if (toastKey) {
-        if (lobbyState.seenToastKeys.has(toastKey)) return;
-        lobbyState.seenToastKeys.add(toastKey);
-      }
-      const stickerObj = parseChatSticker(content);
+    function showChatPopup(msg) {
+      if (!appState.settings.chatPopups || !leftChatToastContainer) return;
+      const norm = normalizeChatMessage(msg);
+      if (!norm) return;
+
+      const now = Date.now();
+      lobbyState.recentToastRecords = lobbyState.recentToastRecords.filter(r => (now - r.addedAt) <= 10000);
+      if (norm.id && lobbyState.seenToastKeys.has(`db_${norm.id}`)) return;
+      if (norm.clientMsgId && lobbyState.seenToastKeys.has(`cl_${norm.clientMsgId}`)) return;
+      if (lobbyState.seenToastKeys.has(norm.uniqueKey)) return;
+
+      const alreadyPopped = lobbyState.recentToastRecords.some(r =>
+        r.content === norm.content &&
+        String(r.teamTag || "") === String(norm.teamTag || "") &&
+        (norm.senderId && r.senderId ? r.senderId === norm.senderId : r.senderName.toLowerCase() === norm.senderName.toLowerCase()) &&
+        Math.abs(r.ts - norm.timestampMs) <= 3000
+      );
+      if (alreadyPopped) return;
+
+      if (norm.id) lobbyState.seenToastKeys.add(`db_${norm.id}`);
+      if (norm.clientMsgId) lobbyState.seenToastKeys.add(`cl_${norm.clientMsgId}`);
+      lobbyState.seenToastKeys.add(norm.uniqueKey);
+      lobbyState.recentToastRecords.push({
+        senderId: norm.senderId,
+        senderName: norm.senderName,
+        content: norm.content,
+        teamTag: norm.teamTag,
+        ts: norm.timestampMs,
+        addedAt: now
+      });
+
+      const stickerObj = parseChatSticker(norm.content);
       const toast = document.createElement("div");
+      toast.dataset.toastKey = norm.uniqueKey;
       toast.style.cssText = `background:rgba(23,32,51,0.95); border:2px solid var(--accent); border-left:5px solid #818cf8; color:#f8fafc; padding:10px 14px; border-radius:12px; font-size:0.82rem; font-weight:800; box-shadow:0 6px 20px rgba(0,0,0,0.6); animation:fadeInScreen 0.2s ease; transition:opacity 0.4s ease; display:flex; flex-direction:column; gap:3px;`;
       const bodyHtml = stickerObj
         ? `<div style="display:inline-flex;align-items:center;gap:6px;">${stickerObj.svg}<span>${escapeHtml(stickerObj.label)}</span></div>`
-        : `<span>${escapeHtml(content)}</span>`;
-      toast.innerHTML = `<span style="color:#818cf8; font-size:0.75rem; font-weight:900;">${escapeHtml(sender)}</span>${bodyHtml}`;
+        : `<span>${escapeHtml(norm.content)}</span>`;
+      toast.innerHTML = `<span style="color:#818cf8; font-size:0.75rem; font-weight:900;">${escapeHtml(norm.senderName)}</span>${bodyHtml}`;
       leftChatToastContainer.appendChild(toast);
 
       setTimeout(() => {
@@ -9091,18 +9158,72 @@
       }
     }
 
+    function appendSideChatMessage(sender, content, isSticker = false, teamTag = null, senderId = "", uniqueRenderKey = "", skipToast = false) {
+      return appendChatMessage({
+        clientMsgId: uniqueRenderKey,
+        sender_id: senderId,
+        sender_name: sender,
+        sender,
+        message: content,
+        content,
+        team: teamTag,
+        isSticker
+      }, { skipToast });
+    }
+
+    function showLeftChatToast(sender, content, toastKey = "") {
+      return showChatPopup({
+        clientMsgId: toastKey,
+        sender_name: sender,
+        sender,
+        message: content,
+        content
+      });
+    }
+
     async function broadcastAndSaveLobbyMessage(code, senderName, cleanText, teamToSend = null, senderId = appState.playerId, existingClientMsgId = null) {
       if (!supabaseClient || !code) return;
       const clientMsgId = existingClientMsgId || `m_${senderId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      if (!existingClientMsgId) {
-        lobbyState.seenMessageIds.add(`cl_${clientMsgId}`);
-        lobbyState.unlinkedChatFingerprints.push({
-          fp: buildChatFingerprint(senderId, senderName, cleanText, teamToSend),
-          ts: Date.now()
-        });
-      }
+      let insertedRow = null;
 
-      if (lobbyState.realtimeChannel) {
+      try {
+        // UNICO canale di invio su Supabase: insert nella tabella lobby_messages (che genera un solo evento INSERT Realtime)
+        let res = await supabaseClient.from("lobby_messages").insert([{
+          lobby_code: code,
+          sender_id: senderId,
+          sender_name: senderName,
+          message: cleanText,
+          team: teamToSend
+        }]).select().single();
+
+        if (res.error) {
+          res = await supabaseClient.from("lobby_messages").insert([{
+            lobby_code: code,
+            sender_id: senderId,
+            sender_name: senderName,
+            message: cleanText
+          }]).select().single();
+        }
+
+        if (res.error) {
+          res = await supabaseClient.from("lobby_messages").insert([{
+            lobby_code: code,
+            sender: senderName,
+            content: cleanText,
+            team: teamToSend
+          }]).select().single();
+        }
+
+        if (!res.error && res.data) {
+          insertedRow = res.data;
+          if (insertedRow.id) {
+            lobbyState.seenMessageIds.add(`db_${insertedRow.id}`);
+          }
+        }
+      } catch (e) {}
+
+      // Solo se l'insert su DB non è riuscito usiamo il fallback broadcast singolo (mai entrambi)
+      if (!insertedRow && lobbyState.realtimeChannel) {
         try {
           await lobbyState.realtimeChannel.send({
             type: "broadcast",
@@ -9115,33 +9236,12 @@
               sender: senderName,
               message: cleanText,
               content: cleanText,
-              team: teamToSend
+              team: teamToSend,
+              timestampMs: Date.now()
             }
           });
         } catch (e) {}
       }
-
-      try {
-        // Prova schema esteso (lobby_code, sender_id, sender_name, message) e fallback su (sender, content, team)
-        let res = await supabaseClient.from("lobby_messages").insert([{
-          lobby_code: code,
-          sender_id: senderId,
-          sender_name: senderName,
-          message: cleanText
-        }]).select().single();
-
-        if (res.error) {
-          res = await supabaseClient.from("lobby_messages").insert([{
-            lobby_code: code,
-            sender: senderName,
-            content: cleanText,
-            team: teamToSend
-          }]).select().single();
-        }
-        if (res.data && res.data.id) {
-          lobbyState.seenMessageIds.add(`db_${res.data.id}`);
-        }
-      } catch (e) {}
     }
 
     async function sendSideChatOrReaction(content) {
@@ -9150,16 +9250,24 @@
 
       const isBattleshipPrivate = (lobbyState.status === "playing" && lobbyState.currentGame === "battleship");
       const teamToSend = isBattleshipPrivate ? getMyBattleshipTeam() : null;
-      const clientMsgId = `m_${appState.playerId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const now = Date.now();
+      const sendSig = `${appState.playerId}|${teamToSend || ""}|${clean}`;
+      if (lobbyState.lastChatSendMeta.sig === sendSig && (now - lobbyState.lastChatSendMeta.ts) < 350) {
+        return;
+      }
+      lobbyState.lastChatSendMeta = { sig: sendSig, ts: now };
 
-      processIncomingChatRow({
+      const clientMsgId = `m_${appState.playerId}_${now}_${Math.random().toString(36).slice(2, 6)}`;
+
+      appendChatMessage({
         clientMsgId,
         sender_id: appState.playerId,
         sender_name: appState.profile.nickname,
         sender: appState.profile.nickname,
         message: clean,
         content: clean,
-        team: teamToSend
+        team: teamToSend,
+        timestampMs: now
       }, { source: "local", isRealtime: true, skipToast: true });
 
       if (supabaseClient && lobbyState.code) {
@@ -10372,9 +10480,8 @@
         }
       } catch (e) {}
 
-      // 2. Invio immediato via Realtime all'host (sia su canale personale che su canale stanza)
+      // 2. Invio immediato via Realtime sul canale personale dell'host (senza aprire canali room-neon duplicati)
       sendRealtimeBroadcastToChannel(`invites-user-${hostId}`, "lobby_join_request", reqPayload);
-      sendRealtimeBroadcastToChannel(`room-neon-${code}`, "lobby_join_request", reqPayload);
 
       // 3. Fallback polling sulla tabella lobby_join_requests finché la richiesta è in attesa
       lobbyState.outgoingJoinPollInterval = setInterval(async () => {
