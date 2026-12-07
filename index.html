@@ -1745,6 +1745,108 @@
     }
 
     /* =========================================================
+       APPROVAZIONE HOST INGRESSO AMICO & RIENTRO GIOCO ATTIVO
+       ========================================================= */
+    .host-join-req-popup {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-24px);
+      width: calc(100% - 28px);
+      max-width: 410px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.98));
+      border: 2px solid #f59e0b;
+      border-radius: 16px;
+      padding: 14px;
+      z-index: 256;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88), 0 0 26px rgba(245, 158, 11, 0.45);
+      display: none;
+      flex-direction: column;
+      gap: 11px;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .host-join-req-popup.show {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .join-req-wait-popup {
+      position: fixed;
+      bottom: 86px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      width: calc(100% - 28px);
+      max-width: 400px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.97), rgba(17, 34, 64, 0.97));
+      border: 2px solid #38bdf8;
+      border-radius: 16px;
+      padding: 13px 15px;
+      z-index: 255;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.82), 0 0 22px rgba(56, 189, 248, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .join-req-wait-popup.show {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @keyframes svgSpinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .svg-spin-slow {
+      animation: svgSpinSlow 1.1s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes resumeActiveGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.48), 0 8px 24px rgba(0, 0, 0, 0.45); }
+      50% { box-shadow: 0 0 30px rgba(52, 211, 153, 0.78), 0 8px 28px rgba(16, 185, 129, 0.35); }
+    }
+    .resume-active-game-card {
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.92), rgba(15, 118, 110, 0.88));
+      border: 2px solid #34d399;
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: resumeActiveGlow 2.2s ease-in-out infinite;
+    }
+    .resume-active-game-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 2px solid #a7f3d0;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      box-shadow: 0 6px 18px rgba(5, 150, 105, 0.5);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .resume-active-game-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.07);
+    }
+    .resume-active-game-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* =========================================================
        SCACCHI & DAMA — ARENA MULTI-STANZA, OROLOGIO & SCACCHIERA
        ========================================================= */
     .board-arena-shell {
@@ -2301,6 +2403,42 @@
     </div>
   </div>
 
+  <!-- POP-UP HOST: APPROVAZIONE INGRESSO AMICO IN LOBBY -->
+  <div class="host-join-req-popup" id="hostJoinRequestPopup" role="dialog" aria-live="assertive">
+    <div style="display:flex; align-items:center; gap:11px;">
+      <div id="hostJoinReqAvatar"></div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:0.74rem; color:#fde047; font-weight:900; text-transform:uppercase; letter-spacing:0.6px;">Richiesta d'Ingresso</div>
+        <div id="hostJoinReqName" style="font-size:0.94rem; font-weight:900; color:#fff; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Un amico vuole entrare</div>
+        <div id="hostJoinReqSub" style="font-size:0.76rem; color:#cbd5e1; font-weight:700; margin-top:2px;">Vuole unirsi alla tua lobby</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn-solid" id="hostJoinRejectBtn" style="flex:1; padding:9px; font-size:0.84rem; background:linear-gradient(135deg,#dc2626,#991b1b); border-color:#f87171; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <span>Rifiuta</span>
+      </button>
+      <button class="btn-solid" id="hostJoinAcceptBtn" style="flex:1.4; padding:9px; font-size:0.86rem; background:linear-gradient(135deg,#10b981,#059669); border-color:#34d399; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Accetta</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- AVVISO AMICO IN ATTESA DI APPROVAZIONE DELL'HOST -->
+  <div class="join-req-wait-popup" id="joinRequestWaitPopup" role="status" aria-live="polite">
+    <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+      <svg class="svg-spin-slow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round">
+        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+      </svg>
+      <div style="min-width:0;">
+        <div style="font-size:0.74rem; color:#38bdf8; font-weight:900; text-transform:uppercase; letter-spacing:0.5px;">Richiesta Inviata</div>
+        <div id="joinRequestWaitText" style="font-size:0.83rem; font-weight:800; color:#f8fafc; line-height:1.25;">In attesa che l'host approvi l'ingresso...</div>
+      </div>
+    </div>
+    <button class="mini-action-btn reject" id="cancelJoinRequestBtn" style="flex-shrink:0;">Annulla</button>
+  </div>
+
   <!-- MODALE PROMOZIONE PEDONE SCACCHI -->
   <div class="modal-backdrop" id="chessPromoModal">
     <div class="modal-card" style="max-width:340px;">
@@ -2454,6 +2592,20 @@
               <span>Invita Amici</span>
             </button>
           </div>
+        </div>
+
+        <div class="resume-active-game-card" id="resumeActiveGameCard" style="display:none;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:900; color:#a7f3d0; text-transform:uppercase; letter-spacing:0.6px;">
+              <svg width="11" height="11" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#34d399"/></svg>
+              <span>Minigioco in corso</span>
+            </span>
+            <span id="resumeActiveGameName" style="font-size:0.8rem; font-weight:900; color:#fde047;">Partita attiva</span>
+          </div>
+          <button class="resume-active-game-btn" id="resumeActiveGameBtn">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Rientra nel gioco in corso</span>
+          </button>
         </div>
 
         <div class="card">
@@ -4007,6 +4159,7 @@
       } else if (screenName === "lobby") {
         document.getElementById("screenLobby").classList.add("active");
         headerTitle.textContent = `LOBBY • ${lobbyState.code}`;
+        if (typeof updateLobbyUIControls === "function") updateLobbyUIControls();
       } else if (screenName === "game_wordle") {
         document.getElementById("gameScreenWordle").classList.add("active");
         headerTitle.textContent = "INDOVINA LA PAROLA";
@@ -4258,6 +4411,16 @@
       });
     });
 
+    const GAME_DISPLAY_NAMES_IT = {
+      wordle: "Indovina Parola",
+      math: "Matematica Lampo",
+      mastermind: "Cyber-Lock",
+      battleship: "Battaglia Navale",
+      poker: "Texas Hold'em Poker",
+      chess: "Scacchi • Stanze",
+      checkers: "Dama • Stanze"
+    };
+
     let lobbyState = {
       code: "",
       isHost: false,
@@ -4272,7 +4435,21 @@
       players: [],
       profilesMap: {},
       realtimeChannel: null,
+      realtimeChannelCode: "",
+      realtimeJoinReqDbChannel: null,
+      chatMessages: [],
       seenMessageIds: new Set(),
+      renderedChatKeys: new Set(),
+      seenToastKeys: new Set(),
+      unlinkedChatFingerprints: [],
+      recentDbChatFingerprints: [],
+      activeLocalSessionKey: "",
+      pendingHostJoinRequests: [],
+      seenJoinRequestIds: new Set(),
+      outgoingJoinRequest: null,
+      outgoingJoinPollInterval: null,
+      outgoingJoinTimeout: null,
+      resolvedOutgoingReqIds: new Set(),
       sharedTimerInterval: null,
       voteTimerInterval: null,
       postRoundTimerInterval: null,
@@ -4325,6 +4502,46 @@
       return res;
     }
 
+    function cleanupLobbyRealtimeChannel() {
+      if (!supabaseClient) return;
+      if (lobbyState.realtimeChannel) {
+        const prev = lobbyState.realtimeChannel;
+        lobbyState.realtimeChannel = null;
+        lobbyState.realtimeChannelCode = "";
+        try { prev.unsubscribe(); } catch (e) {}
+        try { supabaseClient.removeChannel(prev); } catch (e) {}
+      }
+      if (lobbyState.realtimeJoinReqDbChannel) {
+        const prevReqCh = lobbyState.realtimeJoinReqDbChannel;
+        lobbyState.realtimeJoinReqDbChannel = null;
+        try { prevReqCh.unsubscribe(); } catch (e) {}
+        try { supabaseClient.removeChannel(prevReqCh); } catch (e) {}
+      }
+      try {
+        const allChannels = typeof supabaseClient.getChannels === "function" ? supabaseClient.getChannels() : [];
+        allChannels.forEach(ch => {
+          const topic = String(ch?.topic || "");
+          if (topic.includes("room-neon-") || topic.includes("lobby-joinreq-db-")) {
+            try { ch.unsubscribe(); } catch (e) {}
+            try { supabaseClient.removeChannel(ch); } catch (e) {}
+          }
+        });
+      } catch (e) {}
+    }
+
+    function resetLobbyChatState() {
+      lobbyState.chatMessages = [];
+      lobbyState.seenMessageIds.clear();
+      lobbyState.renderedChatKeys.clear();
+      lobbyState.seenToastKeys.clear();
+      lobbyState.unlinkedChatFingerprints = [];
+      lobbyState.recentDbChatFingerprints = [];
+      const sideBody = document.getElementById("sideChatBody");
+      if (sideBody) sideBody.innerHTML = "";
+      const toastBox = document.getElementById("leftChatToastContainer");
+      if (toastBox) toastBox.innerHTML = "";
+    }
+
     async function leaveCurrentLobby() {
       const leavingNickname = appState.profile.nickname;
       const codeToNotify = lobbyState.code;
@@ -4335,12 +4552,8 @@
           await broadcastAndSaveLobbyMessage(codeToNotify, "Sistema", `${leavingNickname} è uscito dalla lobby.`, null, "system");
         } catch (e) {}
       }
-      if (lobbyState.realtimeChannel && supabaseClient) {
-        try { await supabaseClient.removeChannel(lobbyState.realtimeChannel); } catch (e) {}
-      }
-
-      document.getElementById("sideChatBody").innerHTML = "";
-      document.getElementById("leftChatToastContainer").innerHTML = "";
+      cleanupLobbyRealtimeChannel();
+      resetLobbyChatState();
 
       clearInterval(lobbyState.sharedTimerInterval);
       clearInterval(lobbyState.voteTimerInterval);
@@ -4348,10 +4561,13 @@
       lobbyState.code = "";
       lobbyState.isHost = false;
       lobbyState.hostPlayerId = "";
+      lobbyState.status = "waiting";
+      lobbyState.activeLocalSessionKey = "";
       lobbyState.players = [];
       lobbyState.profilesMap = {};
-      lobbyState.realtimeChannel = null;
-      lobbyState.seenMessageIds.clear();
+      lobbyState.pendingHostJoinRequests = [];
+      lobbyState.seenJoinRequestIds.clear();
+      document.getElementById("hostJoinRequestPopup")?.classList.remove("show");
       if (typeof bsResetShotTracking === "function") bsResetShotTracking();
       if (typeof resetBoardArenaLocalState === "function") resetBoardArenaLocalState();
       syncUserProfileToSupabase(true);
@@ -4411,47 +4627,103 @@
       checkFirstVoteAfterZero();
     }
 
-    function processIncomingChatRow(msg) {
+    function buildChatFingerprint(senderId, senderName, content, teamTag) {
+      const who = String(senderId || senderName || "Giocatore").trim().toLowerCase();
+      const tm = String(teamTag || "");
+      const txt = String(content || "").trim();
+      return `${who}|${tm}|${txt}`;
+    }
+
+    function pruneChatFingerprints(list, maxAgeMs = 15000) {
+      const cutoff = Date.now() - maxAgeMs;
+      while (list.length > 0 && list[0].ts < cutoff) list.shift();
+    }
+
+    function processIncomingChatRow(msg, opts = {}) {
       if (!msg) return;
-      const msgKey = msg.id ? `db_${msg.id}` : (msg.clientMsgId ? `cl_${msg.clientMsgId}` : null);
-      if (msgKey && lobbyState.seenMessageIds.has(msgKey)) return;
-      if (msg.clientMsgId && lobbyState.seenMessageIds.has(`cl_${msg.clientMsgId}`)) return;
-      if (msgKey) lobbyState.seenMessageIds.add(msgKey);
-      if (msg.clientMsgId) lobbyState.seenMessageIds.add(`cl_${msg.clientMsgId}`);
+      const source = opts.source || (msg.id ? "db" : (msg.clientMsgId ? "broadcast" : "local"));
+      const isRealtime = Boolean(opts.isRealtime);
+      const skipToast = Boolean(opts.skipToast);
 
       const senderName = msg.sender_name || msg.sender || "Giocatore";
       const senderId = msg.sender_id || "";
       const content = String(msg.message || msg.content || "").trim();
+      const teamTag = msg.team || null;
       if (!content) return;
-
-      if (senderName === "Sistema" || senderId === "system") {
-        showLobbyCenterPopup(content);
-      }
 
       if (lobbyState.status === "playing" && lobbyState.currentGame === "battleship") {
         const myTeam = getMyBattleshipTeam();
-        if (msg.team && myTeam && msg.team !== myTeam) return;
+        if (teamTag && myTeam && teamTag !== myTeam) return;
+      }
+
+      const dbIdKey = msg.id ? `db_${msg.id}` : "";
+      const clientIdKey = msg.clientMsgId ? `cl_${msg.clientMsgId}` : "";
+      const tsBucketKey = msg.created_at ? `ts_${senderId || senderName}_${msg.created_at}_${content}` : "";
+
+      if (dbIdKey && lobbyState.seenMessageIds.has(dbIdKey)) return;
+      if (clientIdKey && lobbyState.seenMessageIds.has(clientIdKey)) return;
+      if (tsBucketKey && lobbyState.seenMessageIds.has(tsBucketKey)) return;
+
+      const fp = buildChatFingerprint(senderId, senderName, content, teamTag);
+      pruneChatFingerprints(lobbyState.unlinkedChatFingerprints);
+      pruneChatFingerprints(lobbyState.recentDbChatFingerprints);
+
+      if (source === "db") {
+        const matchIdx = lobbyState.unlinkedChatFingerprints.findIndex(item => item.fp === fp);
+        if (matchIdx !== -1) {
+          lobbyState.unlinkedChatFingerprints.splice(matchIdx, 1);
+          if (dbIdKey) lobbyState.seenMessageIds.add(dbIdKey);
+          if (tsBucketKey) lobbyState.seenMessageIds.add(tsBucketKey);
+          return;
+        }
+        if (dbIdKey) lobbyState.seenMessageIds.add(dbIdKey);
+        if (tsBucketKey) lobbyState.seenMessageIds.add(tsBucketKey);
+        if (isRealtime) lobbyState.recentDbChatFingerprints.push({ fp, ts: Date.now() });
+      } else if (source === "broadcast") {
+        const dbMatchIdx = lobbyState.recentDbChatFingerprints.findIndex(item => item.fp === fp);
+        if (dbMatchIdx !== -1) {
+          lobbyState.recentDbChatFingerprints.splice(dbMatchIdx, 1);
+          if (clientIdKey) lobbyState.seenMessageIds.add(clientIdKey);
+          return;
+        }
+        if (clientIdKey) lobbyState.seenMessageIds.add(clientIdKey);
+        lobbyState.unlinkedChatFingerprints.push({ fp, ts: Date.now() });
+      } else {
+        if (clientIdKey) lobbyState.seenMessageIds.add(clientIdKey);
+        lobbyState.unlinkedChatFingerprints.push({ fp, ts: Date.now() });
+      }
+
+      const uniqueRenderKey = dbIdKey || clientIdKey || tsBucketKey || `loc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      if (lobbyState.renderedChatKeys.has(uniqueRenderKey)) return;
+
+      if ((senderName === "Sistema" || senderId === "system") && !skipToast) {
+        showLobbyCenterPopup(content);
       }
 
       const isSticker = Boolean(parseChatSticker(content));
-      appendSideChatMessage(senderName, content, isSticker, msg.team || null, senderId);
+      appendSideChatMessage(senderName, content, isSticker, teamTag, senderId, uniqueRenderKey, skipToast);
     }
 
     function subscribeToLobbyRealtime(code) {
-      if (!supabaseClient) return;
-      if (lobbyState.realtimeChannel) supabaseClient.removeChannel(lobbyState.realtimeChannel);
+      if (!supabaseClient || !code) return;
+      cleanupLobbyRealtimeChannel();
+      lobbyState.realtimeChannelCode = code;
 
       const channel = supabaseClient
         .channel(`room-neon-${code}`, { config: { broadcast: { self: false } } })
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "lobby_players", filter: `lobby_code=eq.${code}` },
-          () => { fetchLobbyPlayers(code); }
+          () => {
+            if (lobbyState.code !== code) return;
+            fetchLobbyPlayers(code);
+          }
         )
         .on(
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "lobbies", filter: `code=eq.${code}` },
           (payload) => {
+            if (lobbyState.code !== code) return;
             const updated = payload.new;
             if (!updated) return;
 
@@ -4459,6 +4731,10 @@
               document.getElementById("hostLeftAlertModal").classList.add("active");
               return;
             }
+
+            const prevStatus = lobbyState.status;
+            const prevGame = lobbyState.currentGame;
+            const prevRound = lobbyState.currentRound;
 
             lobbyState.voteMode = updated.vote_mode || "dictatorship";
             lobbyState.hostPlayerId = updated.host_player_id || lobbyState.hostPlayerId;
@@ -4470,28 +4746,40 @@
             lobbyState.roundEndsAt = updated.round_ends_at || 0;
             lobbyState.voteEndsAt = updated.vote_ends_at || 0;
 
+            const isNewGameOrRound = (prevStatus !== "playing") || (prevGame !== lobbyState.currentGame) || (prevRound !== lobbyState.currentRound);
+
             if (updated.status === "voting_game") {
               navigateTo("lobby");
+              updateLobbyUIControls();
               startLobbyVoteTimer(lobbyState.voteEndsAt);
             } else if (updated.status === "playing") {
               if (currentScreen === `game_${lobbyState.currentGame}`) {
                 if (lobbyState.currentGame === "battleship") syncBattleshipFromGameData(lobbyState.gameData);
                 else if (lobbyState.currentGame === "poker") syncPokerFromGameData(lobbyState.gameData);
+                else if (isNewGameOrRound) startActiveGame(lobbyState.currentGame, lobbyState.gameData, lobbyState.roundEndsAt);
               } else if (["chess", "checkers"].includes(lobbyState.currentGame) && currentScreen === "game_board_arena") {
-                syncBoardArenaFromGameData(lobbyState.gameData);
+                if (isNewGameOrRound) startActiveGame(lobbyState.currentGame, lobbyState.gameData, lobbyState.roundEndsAt);
+                else syncBoardArenaFromGameData(lobbyState.gameData);
+              } else if (currentScreen === "lobby" && !isNewGameOrRound) {
+                updateLobbyUIControls();
               } else {
                 startActiveGame(lobbyState.currentGame, lobbyState.gameData, lobbyState.roundEndsAt);
               }
             } else if (updated.status === "post_round") {
               clearInterval(lobbyState.sharedTimerInterval);
+              updateLobbyUIControls();
               navigateTo("post_round");
               startPostRoundTimer(lobbyState.voteEndsAt);
             } else if (updated.status === "minigame_lb") {
+              updateLobbyUIControls();
               navigateTo("minigame_lb");
             } else if (updated.status === "final_lb") {
+              updateLobbyUIControls();
               navigateTo("final_lb");
             } else if (updated.status === "waiting") {
               navigateTo("lobby");
+              updateLobbyUIControls();
+            } else {
               updateLobbyUIControls();
             }
           }
@@ -4499,17 +4787,26 @@
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "lobby_messages", filter: `lobby_code=eq.${code}` },
-          (payload) => { processIncomingChatRow(payload.new); }
-        )
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "lobby_messages", filter: `lobby_code=eq.${code}` },
-          (payload) => { processIncomingChatRow(payload.new); }
+          (payload) => {
+            if (lobbyState.code !== code) return;
+            processIncomingChatRow(payload.new, { source: "db", isRealtime: true });
+          }
         )
         .on(
           "broadcast",
           { event: "chat_msg" },
-          ({ payload }) => { processIncomingChatRow(payload); }
+          ({ payload }) => {
+            if (lobbyState.code !== code) return;
+            processIncomingChatRow(payload, { source: "broadcast", isRealtime: true });
+          }
+        )
+        .on(
+          "broadcast",
+          { event: "lobby_join_request" },
+          ({ payload }) => {
+            if (lobbyState.code !== code) return;
+            if (typeof handleIncomingHostJoinRequest === "function") handleIncomingHostJoinRequest(payload);
+          }
         )
         .subscribe((status, err) => {
           if (status === "SUBSCRIBED") clearSupabaseError();
@@ -4519,6 +4816,21 @@
         });
 
       lobbyState.realtimeChannel = channel;
+
+      // Canale dedicato opzionale per la tabella lobby_join_requests (così l'assenza della tabella non blocca room-neon)
+      try {
+        lobbyState.realtimeJoinReqDbChannel = supabaseClient
+          .channel(`lobby-joinreq-db-${code}`)
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "lobby_join_requests", filter: `lobby_code=eq.${code}` },
+            (payload) => {
+              if (lobbyState.code !== code) return;
+              if (typeof handleIncomingHostJoinRequest === "function") handleIncomingHostJoinRequest(payload.new);
+            }
+          )
+          .subscribe();
+      } catch (e) {}
     }
 
     function renderLobbyPlayers() {
@@ -4601,6 +4913,17 @@
       const pickerTitle = document.getElementById("pickerTitle");
       const mathConfigPanel = document.getElementById("mathConfigPanel");
       const boardTimeConfigPanel = document.getElementById("boardTimeConfigPanel");
+      const resumeCard = document.getElementById("resumeActiveGameCard");
+      const resumeGameNameEl = document.getElementById("resumeActiveGameName");
+
+      const isGameInProgress = Boolean(lobbyState.code && lobbyState.status === "playing");
+      if (resumeCard) {
+        resumeCard.style.display = isGameInProgress ? "flex" : "none";
+        if (isGameInProgress && resumeGameNameEl) {
+          const gLabel = GAME_DISPLAY_NAMES_IT[lobbyState.currentGame] || lobbyState.currentGame || "Minigioco";
+          resumeGameNameEl.textContent = lobbyState.currentRound > 1 ? `${gLabel} • Round ${lobbyState.currentRound}` : gLabel;
+        }
+      }
 
       pickerBox.style.display = "block";
       mathConfigPanel.classList.toggle("open", lobbyState.selectedGame === "math" && isHost);
@@ -4625,6 +4948,37 @@
         pickerTitle.textContent = "Minigioco scelto dall'Host:";
       }
     }
+
+    function resumeActiveMinigameFromLobby() {
+      if (!lobbyState.code || lobbyState.status !== "playing") {
+        updateLobbyUIControls();
+        showBanner("Il minigioco è già terminato.");
+        return;
+      }
+      triggerHaptic(12);
+      playSfx("click");
+      const gType = lobbyState.currentGame || "wordle";
+      const targetSessionKey = `${lobbyState.code}_${gType}_${lobbyState.currentRound}`;
+
+      if (lobbyState.activeLocalSessionKey === targetSessionKey) {
+        if (gType === "battleship") {
+          syncBattleshipFromGameData(lobbyState.gameData);
+          navigateTo("game_battleship");
+        } else if (gType === "poker") {
+          syncPokerFromGameData(lobbyState.gameData);
+          navigateTo("game_poker");
+        } else if (gType === "chess" || gType === "checkers") {
+          syncBoardArenaFromGameData(lobbyState.gameData);
+          navigateTo("game_board_arena");
+        } else {
+          navigateTo(`game_${gType}`);
+        }
+      } else {
+        startActiveGame(gType, lobbyState.gameData, lobbyState.roundEndsAt);
+      }
+    }
+
+    document.getElementById("resumeActiveGameBtn")?.addEventListener("click", resumeActiveMinigameFromLobby);
 
     document.querySelectorAll(".game-pick-btn").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -4661,22 +5015,30 @@
           .eq("lobby_code", code)
           .limit(30);
         if (Array.isArray(rows)) {
-          rows.forEach(r => processIncomingChatRow(r));
+          const ordered = [...rows].sort((a, b) => {
+            const ta = a.created_at ? new Date(a.created_at).getTime() : (Number(a.id) || 0);
+            const tb = b.created_at ? new Date(b.created_at).getTime() : (Number(b.id) || 0);
+            return ta - tb;
+          });
+          ordered.forEach(r => processIncomingChatRow(r, { source: "db", isRealtime: false, skipToast: true }));
         }
       } catch (e) {}
     }
 
-    async function enterLobbyUI(code, isHost, voteMode, hostPlayerId) {
+    async function enterLobbyUI(code, isHost, voteMode, hostPlayerId, preserveStatus = false) {
       lobbyState.code = code;
       lobbyState.isHost = isHost;
       lobbyState.hostPlayerId = hostPlayerId;
       lobbyState.voteMode = voteMode;
-      lobbyState.seenMessageIds.clear();
-      document.getElementById("sideChatBody").innerHTML = "";
-      document.getElementById("leftChatToastContainer").innerHTML = "";
+      if (!preserveStatus) {
+        lobbyState.status = "waiting";
+        lobbyState.activeLocalSessionKey = "";
+      }
+      resetLobbyChatState();
 
       document.getElementById("lobbyCodeText").textContent = code;
       navigateTo("lobby");
+      updateLobbyUIControls();
       await syncUserProfileToSupabase(true);
       await fetchLobbyPlayers(code);
       subscribeToLobbyRealtime(code);
@@ -4797,7 +5159,16 @@
         document.getElementById("joinCodeInput").value = "";
         document.getElementById("joinCodePanel").classList.remove("open");
 
-        await enterLobbyUI(code, false, lobbyData.vote_mode || "dictatorship", lobbyData.host_player_id);
+        lobbyState.status = lobbyData.status || "waiting";
+        lobbyState.currentGame = lobbyData.current_game || "wordle";
+        lobbyState.currentRound = lobbyData.current_round || 1;
+        lobbyState.roundDurationSec = lobbyData.round_duration_sec || 30;
+        lobbyState.gameData = lobbyData.game_data || null;
+        lobbyState.roundEndsAt = lobbyData.round_ends_at || 0;
+        lobbyState.voteEndsAt = lobbyData.vote_ends_at || 0;
+        lobbyState.activeLocalSessionKey = "";
+
+        await enterLobbyUI(code, false, lobbyData.vote_mode || "dictatorship", lobbyData.host_player_id, true);
         await broadcastAndSaveLobbyMessage(code, "Sistema", `${appState.profile.nickname} è entrato nella lobby.`, null, "system");
         showBanner(`Entrato nella stanza ${code}!`);
         return true;
@@ -5032,10 +5403,13 @@
     }
 
     function startActiveGame(gameType, gameData, endsAt) {
+      lobbyState.status = "playing";
       lobbyState.currentGame = gameType;
       lobbyState.gameData = gameData;
       lobbyState.roundEndsAt = endsAt;
       lobbyState.roundFinishedLocally = false;
+      lobbyState.activeLocalSessionKey = `${lobbyState.code}_${gameType}_${lobbyState.currentRound}`;
+      updateLobbyUIControls();
 
       document.getElementById("lobbyVoteTimerBanner").style.display = "none";
       ["wordleWaitingOverlay", "mathWaitingOverlay", "mmWaitingOverlay"].forEach(id => {
@@ -5075,7 +5449,7 @@
             if (gameType === "mastermind" && !lobbyState.roundFinishedLocally) {
               triggerMastermindTimeoutFail();
             }
-            if (lobbyState.isHost && currentScreen.startsWith("game_")) triggerPostRoundState();
+            if (lobbyState.isHost && (currentScreen.startsWith("game_") || currentScreen === "lobby") && lobbyState.status === "playing") triggerPostRoundState();
           }
         }, tickMs);
       }
@@ -5140,6 +5514,7 @@
       if (supabaseClient && lobbyState.code && lobbyState.isHost) {
         clearInterval(lobbyState.sharedTimerInterval);
         lobbyState.status = "post_round";
+        updateLobbyUIControls();
         const voteEnds = Date.now() + 10000;
         await supabaseClient.from("lobby_players").update({ current_vote: null }).eq("lobby_code", lobbyState.code);
         await supabaseClient.from("lobbies").update({ status: "post_round", vote_ends_at: voteEnds }).eq("code", lobbyState.code);
@@ -8640,7 +9015,24 @@
       sideChatPanel.style.display = "none";
     });
 
-    function appendSideChatMessage(sender, content, isSticker = false, teamTag = null, senderId = "") {
+    function appendSideChatMessage(sender, content, isSticker = false, teamTag = null, senderId = "", uniqueRenderKey = "", skipToast = false) {
+      const renderKey = uniqueRenderKey || `fallback_${senderId || sender}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      if (lobbyState.renderedChatKeys.has(renderKey)) return;
+      if (sideChatBody.querySelector(`[data-chat-key="${CSS.escape(renderKey)}"]`)) return;
+
+      lobbyState.renderedChatKeys.add(renderKey);
+      lobbyState.chatMessages.push({
+        key: renderKey,
+        sender,
+        senderId,
+        content,
+        isSticker,
+        teamTag
+      });
+      if (lobbyState.chatMessages.length > 50) {
+        lobbyState.chatMessages.shift();
+      }
+
       const bubble = document.createElement("div");
       const stickerObj = parseChatSticker(content);
       const renderAsSticker = isSticker || Boolean(stickerObj);
@@ -8656,6 +9048,7 @@
       }
 
       bubble.className = "side-chat-msg" + (renderAsSticker ? " big-emoji" : "") + teamClass;
+      bubble.dataset.chatKey = renderKey;
       bubble.style.cssText = `background:var(--surface-elevated); padding:8px 12px; border-radius:10px; line-height:1.4; word-break:break-word; border-left:4px solid var(--accent); font-weight:800; ${teamTag === 'blue' ? 'border-left-color:#3b82f6;' : ''} ${teamTag === 'red' ? 'border-left-color:#ef4444;' : ''} ${renderAsSticker ? 'text-align:center; background:rgba(15,23,42,0.55); border-left-width:2px;' : ''}`;
 
       const bodyHtml = stickerObj
@@ -8668,13 +9061,17 @@
       while (sideChatBody.children.length > 35) sideChatBody.removeChild(sideChatBody.firstChild);
 
       const isFromOtherPlayer = senderId ? (senderId !== appState.playerId) : (sender !== appState.profile.nickname);
-      if (isFromOtherPlayer && sender !== "Sistema" && senderId !== "system") {
-        showLeftChatToast(sender, content);
+      if (!skipToast && isFromOtherPlayer && sender !== "Sistema" && senderId !== "system") {
+        showLeftChatToast(sender, content, renderKey);
       }
     }
 
-    function showLeftChatToast(sender, content) {
+    function showLeftChatToast(sender, content, toastKey = "") {
       if (!appState.settings.chatPopups) return;
+      if (toastKey) {
+        if (lobbyState.seenToastKeys.has(toastKey)) return;
+        lobbyState.seenToastKeys.add(toastKey);
+      }
       const stickerObj = parseChatSticker(content);
       const toast = document.createElement("div");
       toast.style.cssText = `background:rgba(23,32,51,0.95); border:2px solid var(--accent); border-left:5px solid #818cf8; color:#f8fafc; padding:10px 14px; border-radius:12px; font-size:0.82rem; font-weight:800; box-shadow:0 6px 20px rgba(0,0,0,0.6); animation:fadeInScreen 0.2s ease; transition:opacity 0.4s ease; display:flex; flex-direction:column; gap:3px;`;
@@ -8694,10 +9091,16 @@
       }
     }
 
-    async function broadcastAndSaveLobbyMessage(code, senderName, cleanText, teamToSend = null, senderId = appState.playerId) {
+    async function broadcastAndSaveLobbyMessage(code, senderName, cleanText, teamToSend = null, senderId = appState.playerId, existingClientMsgId = null) {
       if (!supabaseClient || !code) return;
-      const clientMsgId = `m_${senderId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      lobbyState.seenMessageIds.add(`cl_${clientMsgId}`);
+      const clientMsgId = existingClientMsgId || `m_${senderId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      if (!existingClientMsgId) {
+        lobbyState.seenMessageIds.add(`cl_${clientMsgId}`);
+        lobbyState.unlinkedChatFingerprints.push({
+          fp: buildChatFingerprint(senderId, senderName, cleanText, teamToSend),
+          ts: Date.now()
+        });
+      }
 
       if (lobbyState.realtimeChannel) {
         try {
@@ -8747,12 +9150,20 @@
 
       const isBattleshipPrivate = (lobbyState.status === "playing" && lobbyState.currentGame === "battleship");
       const teamToSend = isBattleshipPrivate ? getMyBattleshipTeam() : null;
-      const isSticker = Boolean(parseChatSticker(clean));
+      const clientMsgId = `m_${appState.playerId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-      appendSideChatMessage(appState.profile.nickname, clean, isSticker, teamToSend, appState.playerId);
+      processIncomingChatRow({
+        clientMsgId,
+        sender_id: appState.playerId,
+        sender_name: appState.profile.nickname,
+        sender: appState.profile.nickname,
+        message: clean,
+        content: clean,
+        team: teamToSend
+      }, { source: "local", isRealtime: true, skipToast: true });
 
       if (supabaseClient && lobbyState.code) {
-        await broadcastAndSaveLobbyMessage(lobbyState.code, appState.profile.nickname, clean, teamToSend, appState.playerId);
+        await broadcastAndSaveLobbyMessage(lobbyState.code, appState.profile.nickname, clean, teamToSend, appState.playerId, clientMsgId);
       }
     }
 
@@ -9360,6 +9771,11 @@
         try { await supabaseClient.removeChannel(socialLiveState.inviteChannel); } catch (e) {}
         socialLiveState.inviteChannel = null;
       }
+      if (socialLiveState.joinReqDbChannel && supabaseClient) {
+        try { await supabaseClient.removeChannel(socialLiveState.joinReqDbChannel); } catch (e) {}
+        socialLiveState.joinReqDbChannel = null;
+      }
+      cancelOutgoingJoinRequest(true);
       appState.auth = { loggedIn: false, isGuest: true, username: "", userId: "" };
       appState.playerId = generateDevicePlayerId();
       socialLiveState.incomingRequests = [];
@@ -9633,7 +10049,7 @@
               </div>
               <div style="display:flex; gap:5px; flex-shrink:0;">
                 ${canInvite ? `<button class="mini-action-btn invite" data-invite-id="${escapeHtml(p.id)}" data-invite-name="${escapeHtml(p.username || "Amico")}">Invita</button>` : ""}
-                ${canJoinFriend ? `<button class="mini-action-btn join" data-join-friend-lobby="${escapeHtml(st.lobbyCode)}">Entra</button>` : ""}
+                ${canJoinFriend ? `<button class="mini-action-btn join" data-join-friend-lobby="${escapeHtml(st.lobbyCode)}" data-join-friend-name="${escapeHtml(p.username || "Amico")}">Entra</button>` : ""}
               </div>
             </div>
           `;
@@ -9651,8 +10067,7 @@
       });
       friendsListEl.querySelectorAll("[data-join-friend-lobby]").forEach(btn => {
         btn.addEventListener("click", async () => {
-          document.getElementById("friendsModal").classList.remove("active");
-          await joinLobbyByCode(btn.dataset.joinFriendLobby);
+          await requestToJoinFriendLobby(btn.dataset.joinFriendLobby, btn.dataset.joinFriendName);
         });
       });
     }
@@ -9834,17 +10249,308 @@
       }
     });
 
+    function cancelOutgoingJoinRequest(silent = false) {
+      clearInterval(lobbyState.outgoingJoinPollInterval);
+      clearTimeout(lobbyState.outgoingJoinTimeout);
+      lobbyState.outgoingJoinPollInterval = null;
+      lobbyState.outgoingJoinTimeout = null;
+      const hadReq = Boolean(lobbyState.outgoingJoinRequest);
+      lobbyState.outgoingJoinRequest = null;
+      document.getElementById("joinRequestWaitPopup")?.classList.remove("show");
+      if (!silent && hadReq) {
+        showBanner("Richiesta d'ingresso annullata.");
+      }
+    }
+
+    document.getElementById("cancelJoinRequestBtn")?.addEventListener("click", () => {
+      playSfx("click");
+      cancelOutgoingJoinRequest(false);
+    });
+
+    async function handleOutgoingJoinRequestOutcome(requestId, status, lobbyCode) {
+      const pending = lobbyState.outgoingJoinRequest;
+      if (!pending || (requestId && pending.id !== requestId)) return;
+      if (lobbyState.resolvedOutgoingReqIds.has(pending.id)) return;
+      if (status !== "accepted" && status !== "rejected") return;
+
+      lobbyState.resolvedOutgoingReqIds.add(pending.id);
+      const targetCode = lobbyCode || pending.lobbyCode;
+      cancelOutgoingJoinRequest(true);
+
+      if (status === "accepted") {
+        playSfx("notify");
+        triggerHaptic([20, 40, 20]);
+        document.getElementById("friendsModal").classList.remove("active");
+        showBanner(`Ingresso approvato! Entri nella stanza ${targetCode}...`, 2600, "check");
+        await joinLobbyByCode(targetCode);
+      } else {
+        playSfx("click");
+        triggerHaptic([35, 30, 35]);
+        showBanner(`L'host non ha approvato l'ingresso nella stanza ${targetCode}.`, 4000);
+      }
+    }
+
+    async function sendRealtimeBroadcastToChannel(channelName, eventName, payload) {
+      if (!supabaseClient || !channelName) return;
+      try {
+        const tempCh = supabaseClient.channel(channelName);
+        tempCh.subscribe(async (status) => {
+          if (status === "SUBSCRIBED") {
+            try {
+              await tempCh.send({ type: "broadcast", event: eventName, payload });
+            } catch (e) {}
+            setTimeout(() => {
+              try { supabaseClient.removeChannel(tempCh); } catch (e) {}
+            }, 1200);
+          }
+        });
+      } catch (e) {}
+    }
+
+    async function requestToJoinFriendLobby(rawCode, friendUsername = "") {
+      const code = String(rawCode || "").trim().toUpperCase();
+      if (!supabaseClient || code.length !== 4) return;
+      playSfx("click");
+
+      if (lobbyState.code === code) {
+        document.getElementById("friendsModal").classList.remove("active");
+        navigateTo("lobby");
+        return;
+      }
+
+      const { data: lobbyData, error: lobbyErr } = await supabaseClient
+        .from("lobbies")
+        .select("*")
+        .eq("code", code)
+        .maybeSingle();
+
+      if (lobbyErr || !lobbyData || lobbyData.host_left || lobbyData.status === "closed") {
+        showBanner(`La stanza "${code}" non è più disponibile!`);
+        return;
+      }
+
+      if (lobbyData.host_player_id === appState.playerId) {
+        document.getElementById("friendsModal").classList.remove("active");
+        await joinLobbyByCode(code);
+        return;
+      }
+
+      cancelOutgoingJoinRequest(true);
+      const reqId = generateUuidV4();
+      const hostId = lobbyData.host_player_id;
+      const reqPayload = {
+        id: reqId,
+        lobby_code: code,
+        requester_id: appState.playerId,
+        requester_name: appState.profile.nickname,
+        host_id: hostId,
+        avatar_type: appState.profile.avatarType,
+        avatar_id: appState.profile.avatarId,
+        avatar_data: appState.profile.avatarType === "photo" ? appState.profile.avatarPhoto : "",
+        profile_frame: appState.profile.frame,
+        status: "pending"
+      };
+
+      lobbyState.outgoingJoinRequest = { id: reqId, lobbyCode: code, hostId };
+      document.getElementById("friendsModal").classList.remove("active");
+      document.getElementById("joinRequestWaitText").textContent =
+        `Stanza ${code}${friendUsername ? ` (@${friendUsername})` : ""}: in attesa che l'host approvi l'ingresso...`;
+      document.getElementById("joinRequestWaitPopup").classList.add("show");
+      showBanner("In attesa che l'host approvi l'ingresso...", 3000);
+
+      // 1. Inserimento su tabella Supabase lobby_join_requests (con fallback colonne essenziali)
+      try {
+        let insRes = await supabaseClient.from("lobby_join_requests").insert([reqPayload]);
+        if (insRes.error) {
+          await supabaseClient.from("lobby_join_requests").insert([{
+            id: reqId,
+            lobby_code: code,
+            requester_id: appState.playerId,
+            requester_name: appState.profile.nickname,
+            status: "pending"
+          }]);
+        }
+      } catch (e) {}
+
+      // 2. Invio immediato via Realtime all'host (sia su canale personale che su canale stanza)
+      sendRealtimeBroadcastToChannel(`invites-user-${hostId}`, "lobby_join_request", reqPayload);
+      sendRealtimeBroadcastToChannel(`room-neon-${code}`, "lobby_join_request", reqPayload);
+
+      // 3. Fallback polling sulla tabella lobby_join_requests finché la richiesta è in attesa
+      lobbyState.outgoingJoinPollInterval = setInterval(async () => {
+        if (!lobbyState.outgoingJoinRequest || lobbyState.outgoingJoinRequest.id !== reqId) return;
+        try {
+          const { data: row } = await supabaseClient
+            .from("lobby_join_requests")
+            .select("id, status, lobby_code")
+            .eq("id", reqId)
+            .maybeSingle();
+          if (row && (row.status === "accepted" || row.status === "rejected")) {
+            await handleOutgoingJoinRequestOutcome(row.id, row.status, row.lobby_code || code);
+          }
+        } catch (e) {}
+      }, 2000);
+
+      // 4. Timeout sicurezza di 60s
+      lobbyState.outgoingJoinTimeout = setTimeout(() => {
+        if (lobbyState.outgoingJoinRequest && lobbyState.outgoingJoinRequest.id === reqId) {
+          cancelOutgoingJoinRequest(true);
+          showBanner(`Richiesta scaduta: l'host della stanza ${code} non ha risposto.`, 3500);
+        }
+      }, 60000);
+    }
+
+    async function handleIncomingHostJoinRequest(raw) {
+      if (!raw || !lobbyState.code || !lobbyState.isHost) return;
+      const lobbyCode = String(raw.lobby_code || raw.lobbyCode || "").trim().toUpperCase();
+      const requesterId = raw.requester_id || raw.requesterId || "";
+      const status = raw.status || "pending";
+      const reqId = String(raw.id || raw.requestId || `${lobbyCode}_${requesterId}_${Date.now()}`);
+
+      if (lobbyCode !== lobbyState.code || status !== "pending") return;
+      if (!requesterId || requesterId === appState.playerId) return;
+      if (lobbyState.seenJoinRequestIds.has(reqId)) return;
+
+      lobbyState.seenJoinRequestIds.add(reqId);
+
+      let avatarType = raw.avatar_type || raw.avatarType || "svg";
+      let avatarId = migrateAvatarId(raw.avatar_id || raw.avatarId || "fox");
+      let avatarData = raw.avatar_data || raw.avatarData || "";
+      let frame = raw.profile_frame || raw.frame || "default";
+      let requesterName = raw.requester_name || raw.requesterName || "Un amico";
+
+      // Arricchisci eventuale profilo mancante da user_profiles
+      if (supabaseClient && (!raw.avatar_type || !raw.profile_frame)) {
+        try {
+          const { data: prof } = await supabaseClient
+            .from("user_profiles")
+            .select("username, avatar_type, avatar_data, profile_frame")
+            .eq("id", requesterId)
+            .maybeSingle();
+          if (prof) {
+            if (prof.username && !raw.requester_name) requesterName = prof.username;
+            const isPhoto = prof.avatar_type === "photo" && prof.avatar_data && String(prof.avatar_data).startsWith("data:image");
+            avatarType = isPhoto ? "photo" : "svg";
+            avatarId = isPhoto ? "fox" : migrateAvatarId(prof.avatar_data);
+            avatarData = isPhoto ? prof.avatar_data : "";
+            frame = prof.profile_frame || frame;
+          }
+        } catch (e) {}
+      }
+
+      lobbyState.pendingHostJoinRequests.push({
+        id: reqId,
+        lobbyCode,
+        requesterId,
+        requesterName,
+        avatarType,
+        avatarId,
+        avatarData,
+        frame
+      });
+      renderHostJoinRequestPopup();
+    }
+
+    function renderHostJoinRequestPopup() {
+      const popup = document.getElementById("hostJoinRequestPopup");
+      if (!popup) return;
+      const current = lobbyState.pendingHostJoinRequests[0];
+      if (!current || !lobbyState.isHost || lobbyState.code !== current.lobbyCode) {
+        popup.classList.remove("show");
+        return;
+      }
+
+      playSfx("notify");
+      triggerHaptic([25, 45, 25]);
+      document.getElementById("hostJoinReqAvatar").innerHTML = buildAvatarMarkup({
+        avatarType: current.avatarType,
+        avatarId: current.avatarId,
+        avatarData: current.avatarData,
+        frame: current.frame
+      }, "sm");
+      document.getElementById("hostJoinReqName").textContent = current.requesterName || "Un amico";
+      const queuedCount = lobbyState.pendingHostJoinRequests.length;
+      document.getElementById("hostJoinReqSub").textContent =
+        `Chiede di entrare nella stanza ${current.lobbyCode}${queuedCount > 1 ? ` (+${queuedCount - 1} in attesa)` : ""}`;
+      popup.classList.add("show");
+    }
+
+    async function respondHostJoinRequest(accept) {
+      const current = lobbyState.pendingHostJoinRequests.shift();
+      renderHostJoinRequestPopup();
+      if (!current || !supabaseClient) return;
+
+      playSfx(accept ? "notify" : "click");
+      const nextStatus = accept ? "accepted" : "rejected";
+
+      try {
+        await supabaseClient
+          .from("lobby_join_requests")
+          .update({ status: nextStatus })
+          .eq("id", current.id);
+      } catch (e) {}
+
+      await sendRealtimeBroadcastToChannel(`invites-user-${current.requesterId}`, "join_request_response", {
+        requestId: current.id,
+        lobbyCode: current.lobbyCode,
+        status: nextStatus,
+        hostName: appState.profile.nickname
+      });
+
+      showBanner(
+        accept
+          ? `Ingresso approvato per ${current.requesterName}!`
+          : `Richiesta di ${current.requesterName} rifiutata.`,
+        2400,
+        accept ? "check" : null
+      );
+    }
+
+    document.getElementById("hostJoinAcceptBtn")?.addEventListener("click", () => respondHostJoinRequest(true));
+    document.getElementById("hostJoinRejectBtn")?.addEventListener("click", () => respondHostJoinRequest(false));
+
     function subscribeToPersonalInvites() {
       if (!supabaseClient || !appState.playerId) return;
       if (socialLiveState.inviteChannel) {
         try { supabaseClient.removeChannel(socialLiveState.inviteChannel); } catch (e) {}
+      }
+      if (socialLiveState.joinReqDbChannel) {
+        try { supabaseClient.removeChannel(socialLiveState.joinReqDbChannel); } catch (e) {}
       }
       socialLiveState.inviteChannel = supabaseClient
         .channel(`invites-user-${appState.playerId}`)
         .on("broadcast", { event: "lobby_invite" }, ({ payload }) => {
           showIncomingLobbyInvite(payload);
         })
+        .on("broadcast", { event: "lobby_join_request" }, ({ payload }) => {
+          handleIncomingHostJoinRequest(payload);
+        })
+        .on("broadcast", { event: "join_request_response" }, ({ payload }) => {
+          if (payload) handleOutgoingJoinRequestOutcome(payload.requestId, payload.status, payload.lobbyCode);
+        })
         .subscribe();
+
+      try {
+        socialLiveState.joinReqDbChannel = supabaseClient
+          .channel(`joinreq-personal-${appState.playerId}`)
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "lobby_join_requests", filter: `requester_id=eq.${appState.playerId}` },
+            ({ new: row }) => {
+              if (row && (row.status === "accepted" || row.status === "rejected")) {
+                handleOutgoingJoinRequestOutcome(row.id, row.status, row.lobby_code);
+              }
+            }
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "lobby_join_requests", filter: `host_id=eq.${appState.playerId}` },
+            ({ new: row }) => {
+              if (row) handleIncomingHostJoinRequest(row);
+            }
+          )
+          .subscribe();
+      } catch (e) {}
     }
 
     function subscribeToSocialRealtime() {
